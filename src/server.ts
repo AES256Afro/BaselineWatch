@@ -5,6 +5,7 @@ import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { migrate, openDatabase } from "./db.ts";
 import { maybeRunHousekeeping } from "./housekeeping.ts";
+import { outlastProxyKeepAlive } from "./keepalive.ts";
 import { listSources, pullSettings } from "./ingest.ts";
 import { maybeRunExposureScan } from "./exposure.ts";
 import { maybeRunNetworkScan } from "./netscan.ts";
@@ -58,6 +59,7 @@ const server = app.listen(config.port, config.host, (error?: Error) => {
   }
   console.log(`${productName} ${productVersion} listening on http://${config.host}:${config.port} (data: ${path.resolve(config.dataDir)})`);
 });
+outlastProxyKeepAlive(server);
 
 // The last line of defence: a fault that escapes every handler is logged with its stack before
 // the process goes, so the container's restart is not the only trace it leaves. A rejection
