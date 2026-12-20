@@ -2,6 +2,23 @@
 
 Each version is a tag and an image: `ghcr.io/aes256afro/baselinewatch:<version>`.
 
+## 0.58.0 — 2026-12-20
+
+Fewer failed requests behind the tunnel, and the Reddit sources stopped. One migration (0080).
+
+- Idle connections stay open for 95 s, longer than cloudflared's 90 s. With Node's default of
+  5 s, cloudflared kept sending requests down connections the app had just closed, and each
+  failed as "Unable to reach the origin service ... EOF": about 17,500 in 30 hours on
+  2026-12-19/20.
+- Migration 0080 stops the fourteen Reddit sources. Since 2026-11-17 Reddit answers every feed
+  request with a 429 or a 404, so nothing arrived from them. Their items stay, and the owner can
+  turn one back on from Sources.
+- Migration 0075 wraps its change list in `json()`, so newer SQLite builds keep it an array. Its
+  result on any instance that already ran it is unchanged.
+- The SSSD identity-provider citation points at the address Red Hat now serves.
+- Repository only: the nightly probes no longer count a publisher's 401, 403 or 429 as a dead
+  source, and the housekeeping test dates its blobs on its own clock.
+
 ## 0.57.2 — 2026-11-17
 
 Crawlers are kept out of the lists' filters and exports. On 2026-11-17 nearly all of the site's
