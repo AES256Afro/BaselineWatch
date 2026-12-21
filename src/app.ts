@@ -41,6 +41,7 @@ import { mountVulnerabilities } from "./routes/vulnerabilities.ts";
 
 import { storageReport } from "./housekeeping.ts";
 import { nodeReverse, VisitRecorder, visitKind, type ReverseLookup } from "./visits.ts";
+import { createPageCache, pageCacheKey } from "./pagecache.ts";
 import { metricsText, pipelineHealth } from "./pipeline.ts";
 
 /**
@@ -592,6 +593,17 @@ export function createApp(ctx: AppContext): Express {
   const heavyPath = /^\/(vulnerabilities|search|baselines)(\/|\.csv|$)/i;
   const filteredNews = /^\/(feed\.xml)?$/i;
   const cvePage = /^\/vulnerabilities\/CVE-\d{4}-\d+$/i;
+  // Ahead of the allowance: an answer already drawn costs nothing worth charging, and a scraper
+  // that repeats one must not spend the shared budget a reader's first request needs.
+  const pageCache = createPageCache();
+  app.use((req, res, next) => {
+    if (res.locals.owner === true) return next();
+    const key = pageCacheKey(req, lookOf(req));
+    const hit = key === null ? undefined : pageCache.get(key, now().getTime());
+    if (!hit) return next();
+    for (const [name, value] of Object.entries(hit.headers)) res.setHeader(name, value);
+    res.type(hit.type).send(hit.body);
+  });
   app.use((req, res, next) => {
     // Case-blind and HEAD-aware, as Express's own routing is: /SEARCH and a HEAD do the same work.
     if (res.locals.owner === true || (req.method !== "GET" && req.method !== "HEAD" && req.method !== "POST")) return next();
@@ -608,7 +620,7 @@ export function createApp(ctx: AppContext): Express {
     next();
     res.locals.syncMs = performance.now() - started;
   });
-  const routeContext: RouteContext = { app, config, db, now, ctx, lookOf, who, requireOwner, secureCookies, brandMarks };
+  const routeContext: RouteContext = { app, config, db, now, ctx, lookOf, who, requireOwner, secureCookies, brandMarks, pageCache };
   mountNews(routeContext);
   mountReading(routeContext);
   mountStandards(routeContext);

@@ -5,6 +5,7 @@ import type { AppContext } from "../app.ts";
 import type { BrandMark } from "../branding.ts";
 import type { Config } from "../config.ts";
 import type { LookState } from "../look.ts";
+import type { PageCache } from "../pagecache.ts";
 
 /**
  * What createApp hands every route module: the app to mount on, the instance's config, database
@@ -23,6 +24,8 @@ export interface RouteContext {
   requireOwner: (req: Request, res: Response, next: NextFunction) => void;
   secureCookies: (req: Request) => boolean;
   brandMarks: BrandMark[];
+  /** Anonymous answers already drawn (src/pagecache.ts); app.ts serves them, the routes fill it. */
+  pageCache: PageCache;
 }
 
 /** The directory of the one stylesheet, the one script and the scan scripts: public/ at the repository root. */
