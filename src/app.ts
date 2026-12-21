@@ -224,7 +224,7 @@ export function createApp(ctx: AppContext): Express {
   // as strict as it is. The read gate further down has not run yet, so the owner is read from the
   // session when the answer is finished; the path is the original one, before any mount stripped it.
   if (config.visits) {
-    const visits = new VisitRecorder(db, { reverse: ctx.reverse ?? nodeReverse(), forward: ctx.dns ?? nodeDns(), timeZone: config.timeZone, log: (line) => console.error(line) });
+    const visits = new VisitRecorder(db, { reverse: ctx.reverse ?? nodeReverse(), forward: ctx.dns ?? nodeDns(), timeZone: config.timeZone, ignore: config.visitsIgnore, log: (line) => console.error(line) });
     ctx.visits = visits;
     app.use((req, res, next) => {
       res.once("finish", () => {

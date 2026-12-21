@@ -125,6 +125,7 @@ source immediately from that page.
 | `BW_LLM_MODEL` | `llama3.2:3b` | The Ollama model for those summaries. |
 | `BW_PROBE_ORIGIN` | unset | A second origin serving the Scan page's probe images (another BaselineWatch instance, or this one on another hostname), so the ad-request check covers a cross-site load as well as a same-site one. An origin only: `https://probe.example.net`. |
 | `BW_VISITS` | `true` | Count visits on the server for the owner's Visitors page: no script, no cookie, no address kept, 90 days. Set false to stop. |
+| `BW_VISITS_IGNORE` | (none) | Addresses or CIDR ranges, comma or space separated, whose visits are not counted: your own home connection, which reaches a tunnelled site from outside like anyone else. |
 | `TZ` | `Etc/UTC` | Time zone for digests, and the day a visit is counted in. |
 
 ## API

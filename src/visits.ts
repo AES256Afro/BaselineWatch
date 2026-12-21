@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Resolver } from "node:dns/promises";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { publicRecordName, type DnsLookup } from "./domaincheck.ts";
 import { registrableDomain } from "./fix.ts";
@@ -278,6 +278,20 @@ export interface VisitDeps {
   forward: DnsLookup;
   timeZone: string;
   log?: (line: string) => void;
+  /** Addresses and CIDR ranges never counted: the owner's own connection seen from outside. */
+  ignore?: readonly string[];
+}
+
+/** A BlockList of addresses and ranges as BW_VISITS_IGNORE gives them (already checked at start-up). */
+export function ignoreList(entries: readonly string[]): BlockList {
+  const list = new BlockList();
+  for (const entry of entries) {
+    const [address = "", bits] = entry.split("/");
+    const family = isIP(address) === 6 ? "ipv6" : "ipv4";
+    if (bits === undefined) list.addAddress(address, family);
+    else list.addSubnet(address, Number(bits), family);
+  }
+  return list;
 }
 
 /** Lookups in flight at once; a burst past this is counted without a network name rather than queued. */
@@ -308,16 +322,18 @@ export class VisitRecorder {
   readonly #lookups = new Set<Promise<void>>();
   #insertVisit: StatementSync | undefined;
   #countVisit: StatementSync | undefined;
+  readonly #ignore: BlockList;
 
   constructor(db: DatabaseSync, deps: VisitDeps) {
     this.#db = db;
     this.#deps = deps;
+    this.#ignore = ignoreList(deps.ignore ?? []);
   }
 
   /** Counts one answer; false when the request came from no public address and is not a visit. */
   record(facts: VisitFacts): boolean {
     const ip = publicAddress(facts.ip);
-    if (!ip) return false;
+    if (!ip || this.#ignore.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4")) return false;
     const day = localDay(facts.at, this.#deps.timeZone);
     if (day !== this.#day) this.#turnDay(day);
     let agent = classifyAgent(facts.userAgent, { acceptLanguage: facts.acceptLanguage, fetchMetadata: facts.fetchMetadata });
