@@ -2,6 +2,16 @@
 
 Each version is a tag and an image: `ghcr.io/aes256afro/baselinewatch:<version>`.
 
+## 0.60.0 — 2026-12-21
+
+The owner's own reading is left out of the Visitors page. No migration.
+
+- `BW_VISITS_IGNORE` lists addresses or CIDR ranges, comma or space separated, whose requests
+  are not counted. Behind a Cloudflare tunnel the owner's home connection arrives as a public
+  address, so their own reading while signed out was counted like a stranger's. A malformed entry
+  stops the app at start-up rather than being ignored. BoxPilot offers it as an optional setting,
+  empty by default.
+
 ## 0.59.0 — 2026-12-21
 
 The vulnerability table holds up under scrapers. No migration.
