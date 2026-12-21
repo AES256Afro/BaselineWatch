@@ -2,6 +2,19 @@
 
 Each version is a tag and an image: `ghcr.io/aes256afro/baselinewatch:<version>`.
 
+## 0.59.0 — 2026-12-21
+
+The vulnerability table holds up under scrapers. No migration.
+
+- A stranger's request for `/vulnerabilities` or `/vulnerabilities.csv` that matches one answered
+  in the last five minutes is served from memory: keyed by the query and, for the table, the look
+  and scheme, at most 48 MiB, least recently used first out. Cloudflare's edge cache cannot keep
+  one copy per look on the Free plan, so it passes every request with a `bw_` cookie to the app; a
+  scraper sent one with each request, and on 2026-12-20 about 520,000 plain requests reached the
+  app (231,000 gave up waiting). Such a repeat now costs a lookup, not a query and a render, and
+  it is answered before the per-address allowance and the shared budget, so it no longer spends
+  what a reader's first request needs. The owner is never served from it.
+
 ## 0.58.0 — 2026-12-20
 
 Fewer failed requests behind the tunnel, and the Reddit sources stopped. One migration (0080).
