@@ -328,6 +328,9 @@ is Cloudflare's `CF-IPCountry` header, present when the zone's IP Geolocation se
 by default); without it the column stays empty. The network is the registered domain the
 address's reverse DNS names, marked unconfirmed when that name does not resolve back to the
 address. `BW_VISITS=false` stops the counting; what was counted stays until its 90 days are up.
+`BW_VISITS_IGNORE` lists addresses or CIDR ranges not counted either, for the owner's own home
+connection: through a Cloudflare tunnel it arrives as a public address, not one on this side of the
+router, so without it every page the owner reads signed out counts as a visit.
 
 ## The Scan page: the one page with a script
 

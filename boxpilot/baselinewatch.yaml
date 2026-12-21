@@ -94,6 +94,10 @@ env:
     label: Scan probe origin (optional)
     description: "A second origin that serves the Scan page's probe images, such as another BaselineWatch instance or this one on a different hostname (https://probe.example.net, an origin only). Lets the ad-request check test a cross-site load beside the same-site one. Unset tests same-site only."
     default: ""
+  - name: BW_VISITS_IGNORE
+    label: Addresses not counted as visitors (optional)
+    description: "Your own home connection's public address (or a CIDR range), comma separated, so your own reading is left out of the Visitors page. Find it at https://ifconfig.me from home."
+    default: ""
 signIn:
   path: /login
   port: web

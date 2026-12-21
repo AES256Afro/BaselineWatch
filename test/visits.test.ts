@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config.ts";
 import { migrate, openDatabase } from "../src/db.ts";
 import type { DnsLookup } from "../src/domaincheck.ts";
 import { runHousekeeping } from "../src/housekeeping.ts";
@@ -271,6 +272,22 @@ describe("counting in the app", () => {
       expect(page).toContain('href="/visitors"');
       // The menu entry is the owner's: a stranger's Desk has no Visitors line.
       expect(await (await fetch(`${app.base}/guide`, from("203.0.113.8"))).text()).not.toContain('href="/visitors"');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("leaves out the owner's own addresses from BW_VISITS_IGNORE, and refuses a malformed one", async () => {
+    expect(() => loadConfig({ BW_VISITS_IGNORE: "203.0.113.7, nonsense" })).toThrow(/BW_VISITS_IGNORE must list addresses or CIDR ranges/);
+    expect(() => loadConfig({ BW_VISITS_IGNORE: "203.0.113.0/33" })).toThrow(/BW_VISITS_IGNORE/);
+    expect(loadConfig({ BW_VISITS_IGNORE: "203.0.113.7 2001:db8::/48" }).visitsIgnore).toEqual(["203.0.113.7", "2001:db8::/48"]);
+    const app = await startTestApp({ env: { BW_ADMIN_PASSWORD: "owner-pass-1234", BW_PUBLIC_READ: "true", BW_VISITS_IGNORE: "203.0.113.7, 2001:db8::/48" }, reverse: async () => [], dns: forwardFrom({}) });
+    try {
+      expect((await fetch(`${app.base}/guide`, from("203.0.113.7"))).status).toBe(200);
+      expect((await fetch(`${app.base}/guide`, from("2001:db8::99"))).status).toBe(200);
+      expect((await fetch(`${app.base}/guide`, from("203.0.113.8"))).status).toBe(200);
+      await app.visits!.settled();
+      expect(count(app.db, "visits")).toBe(1);
     } finally {
       await app.close();
     }

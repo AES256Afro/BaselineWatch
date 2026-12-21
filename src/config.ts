@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { looks, schemes, type Look, type Scheme } from "./look.ts";
 
 /**
@@ -59,6 +60,12 @@ export interface Config {
    * on the server, with no address kept. On by default; BW_VISITS=false stops the counting.
    */
   visits: boolean;
+  /**
+   * Addresses or CIDR ranges whose visits are not counted (BW_VISITS_IGNORE, comma or space
+   * separated): the owner's own home connection, which reaches the site through Cloudflare like
+   * anyone else and so is not caught by the rule for this side of the router.
+   */
+  visitsIgnore: string[];
 }
 
 function choice<T extends string>(env: Env, key: string, allowed: readonly T[], fallback: T): T {
@@ -126,6 +133,21 @@ function httpUrl(env: Env, key: string): string | null {
   return value;
 }
 
+/** Addresses and CIDR ranges, comma or space separated; a malformed one is refused at start-up rather than ignored. */
+function addresses(env: Env, key: string): string[] {
+  const value = optional(env, key);
+  if (value === null) return [];
+  return value.split(/[\s,]+/).filter(Boolean).map((entry) => {
+    const [address = "", bits, extra] = entry.split("/");
+    const kind = isIP(address);
+    const max = kind === 6 ? 128 : 32;
+    if (kind === 0 || extra !== undefined || (bits !== undefined && !(/^\d{1,3}$/.test(bits) && Number(bits) <= max))) {
+      throw new Error(`${key} must list addresses or CIDR ranges such as 203.0.113.7 or 2001:db8::/48, got "${entry}"`);
+    }
+    return entry;
+  });
+}
+
 function flag(env: Env, key: string, fallback: boolean): boolean {
   const value = env[key];
   if (value === undefined || value.trim() === "") return fallback;
@@ -171,5 +193,6 @@ export function loadConfig(env: Env = process.env): Config {
     scheme: choice(env, "BW_SCHEME", schemes, "system"),
     probeOrigin: origin(env, "BW_PROBE_ORIGIN"),
     visits: flag(env, "BW_VISITS", true),
+    visitsIgnore: addresses(env, "BW_VISITS_IGNORE"),
   };
 }
