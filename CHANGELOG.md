@@ -2,7 +2,9 @@
 
 Each version is a tag and an image: `ghcr.io/aes256afro/baselinewatch:<version>`.
 
-## Unreleased
+## 0.61.1 — 2026-12-23
+
+Dependency updates only. No migration.
 
 - Dependencies updated for GitHub's 16 open alerts: hono 4.13.28, @hono/node-server 2.1.13,
   cross-spawn 7.1.2 and fast-xml-parser 5.12.1 in the image; vite 8.4.5 and minimatch 11.0.22 (by
