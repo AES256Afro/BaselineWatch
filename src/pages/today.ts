@@ -221,7 +221,7 @@ export function renderToday(options: { db: DatabaseSync; owner: boolean; open: b
       <a class="tile" href="#published"><small>No update named</small><b>${published.size}</b><span>fix published, version not named</span></a>
       <a class="tile${mitigateOnly.size ? " warn" : ""}" href="#mitigate"><small>Mitigation only</small><b>${mitigateOnly.size}</b><span>published action, no patch yet</span></a>
       <a class="tile" href="#nofix"><small>Nothing published</small><b>${nothing.size}</b><span>watching for a fix</span></a>
-      <a class="tile" href="/triage?state=done"><small>Cleared</small><b>${cleared}</b><span>you finished in the last ${windowWord}</span></a>
+      ${owner ? html`<a class="tile" href="/triage?state=done"><small>Cleared</small><b>${cleared}</b><span>you finished in the last ${windowWord}</span></a>` : ""}
     </div>`}
     ${quiet ? "" : fleetRows.length
       ? html`<p class="small plat-line">Across your fleet in the last ${windowWord}: ${fleetRows.map((r, i) => html`${i ? ", " : ""}<a href="/vulnerabilities?platform=${r.key}&amp;moved=${hours === 24 ? 1 : hours}">${r.label} ${r.total}</a>${r.kev ? html` (${r.kev} exploited)` : ""}`)}. ${breakdown.total} CVEs changed in all.</p>`
@@ -281,8 +281,9 @@ export function renderToday(options: { db: DatabaseSync; owner: boolean; open: b
             : html`<p class="small">No standard moved${releases.length ? ` (${releases.length === 1 ? "1 first version" : `${releases.length} first versions`} loaded, nothing to compare yet)` : ""}. The <a href="/atlas">Atlas</a> shows what is due next.</p>`}
         </section>
 
-        <section class="box" id="needs">
-          <h2><a href="/triage">${owner ? "Needs you" : "On the owner's desk"}</a> <span class="count">${figure(waiting)} waiting for a decision${waiting > inbox.length ? ` (${inbox.length} shown)` : ""} · ${figure(counts.affects + counts.reviewing)} under review or affecting us</span></h2>
+        ${owner
+          ? html`<section class="box" id="needs">
+          <h2><a href="/triage">Needs you</a> <span class="count">${figure(waiting)} waiting for a decision${waiting > inbox.length ? ` (${inbox.length} shown)` : ""} · ${figure(counts.affects + counts.reviewing)} under review or affecting us</span></h2>
           ${overdue.total
             ? html`<p class="overdue-kev"><b>${counted(overdue.total, "KEV entry", "KEV entries")} past CISA's due date</b> <span class="small">on your watchlist or marked as affecting you: ${overdue.cves.map((c, i) => html`${i ? ", " : ""}<a href="/vulnerabilities/${c.cveId}">${c.cveId}</a> (due ${c.dueDate})`)}${overdue.total > overdue.cves.length ? html` and ${overdue.total - overdue.cves.length} more` : ""}</span></p>`
             : ""}
@@ -294,7 +295,7 @@ export function renderToday(options: { db: DatabaseSync; owner: boolean; open: b
                 <div class="need-main"><b>${i.cve_id ? html`<a href="/vulnerabilities/${i.cve_id}">${i.title}</a>` : i.url ? html`<a href="${i.url}" ${newTabIf(i.url)}>${i.title}</a>` : i.title}</b>${((s) => (i.kind === "kev" || s.kev === true ? html` ${kevChip(s.dueDate, now)}` : ""))(parseJson<{ kev?: boolean; dueDate?: string }>(i.signals_json, {}))}
                   ${i.lead ? html`<span class="small">${i.lead}</span>` : ""}
                   <span class="small"><a href="/?source=${i.source_id}">${i.source_name}</a> · ${relativeTime(i.published_at, now)}</span></div>
-                ${owner ? triageButtons({ kind: "item", id: i.id }, null, `${back}#needs`, { compact: true }) : ""}
+                ${triageButtons({ kind: "item", id: i.id }, null, `${back}#needs`, { compact: true })}
               </li>`)}</ul>`
             : decisions.length
               ? ""
@@ -307,7 +308,10 @@ export function renderToday(options: { db: DatabaseSync; owner: boolean; open: b
           ${clearedRows.length
             ? html`<ul class="talked">${clearedRows.map((c) => html`<li><a href="${c.href}">${c.title}</a> <span class="small">done ${relativeTime(c.at, now)}</span></li>`)}</ul>`
             : html`<p class="small">Nothing marked done in this window.</p>`}
-        </section>
+        </section>`
+          : ending.length
+            ? html`<section class="box"><h2><a href="/fleet">Support ending</a></h2><p class="small">${counted(ending.length, "release")} within 90 days — ${ending[0]!.release.label}: ${ending[0]!.clause}.</p></section>`
+            : ""}
 
         ${saved.length ? html`<section class="box"><h2><a href="/saved">Saved searches</a></h2><ul class="talked">${saved.map((s) => html`<li>${savedLink(db, s, now)}</li>`)}</ul></section>` : ""}
 
@@ -323,12 +327,12 @@ export function renderToday(options: { db: DatabaseSync; owner: boolean; open: b
           <ul class="instance">
             <li><span>Sources answering</span><b class="${failing.length ? "bad" : ""}">${failing.length ? `${failing.length} failing` : "all"}</b></li>
             <li><span>Pipeline</span><b class="${pipeline.state === "ok" ? "" : pipeline.state}">${pipelineSummary(pipeline)}</b></li>
-            <li><span><a href="${scan.href}">Network check</a></span><b class="${scan.state === "warn" ? "warn" : ""}">${scan.figure} · ${scan.text}</b></li>
+            ${owner ? html`<li><span><a href="${scan.href}">Network check</a></span><b class="${scan.state === "warn" ? "warn" : ""}">${scan.figure} · ${scan.text}</b></li>
             ${devices && devices.read ? html`<li><span><a href="/scan/devices">Devices</a></span><b>${devices.exposed} exposed of ${devices.read} read${devices.behind ? `, ${devices.behind} behind` : ""}</b></li>` : ""}
-            <li><span><a href="/digest">Last digest</a></span><b>${digest ? relativeTime(digest.generated_at, now) : "none yet"}</b></li>
+            <li><span><a href="/digest">Last digest</a></span><b>${digest ? relativeTime(digest.generated_at, now) : "none yet"}</b></li>` : ""}
           </ul>
           ${failing.length ? html`<ul class="src-fail">${failing.map((f) => html`<li><a href="/sources#src-${f.id}"><b>${f.name}</b></a> <span class="small">${f.last_error ?? "error"}</span>${owner && f.repairs ? html` · <a href="/sources#src-${f.id}">a repair is proposed</a>` : ""}</li>`)}</ul>` : ""}
-          ${alerts.length ? html`<ul class="alerts">${groupAlerts(alerts).map(({ a, times }) => html`<li class="${a.status}"><span class="when">${relativeTime(a.sent_at, now)} · ${a.kind} · ${alertStatusWord(a.status)}${times > 1 ? html` · ${times} times` : ""}</span>${alertHref(a.url) ? html`<a href="${alertHref(a.url)}" ${newTabIf(alertHref(a.url))}>${a.title}</a>` : a.title}</li>`)}</ul>` : ""}
+          ${owner && alerts.length ? html`<ul class="alerts">${groupAlerts(alerts).map(({ a, times }) => html`<li class="${a.status}"><span class="when">${relativeTime(a.sent_at, now)} · ${a.kind} · ${alertStatusWord(a.status)}${times > 1 ? html` · ${times} times` : ""}</span>${alertHref(a.url) ? html`<a href="${alertHref(a.url)}" ${newTabIf(alertHref(a.url))}>${a.title}</a>` : a.title}</li>`)}</ul>` : ""}
         </section>
       </aside>
     </div>`;

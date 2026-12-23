@@ -1,5 +1,5 @@
 import { newForDays } from "./publications.ts";
-import { html } from "../html.ts";
+import { html, type Html } from "../html.ts";
 import type { LookState } from "../look.ts";
 import { page } from "./layout.ts";
 
@@ -9,6 +9,8 @@ import { page } from "./layout.ts";
  * the page that shows it in use. Plain prose, no data: it renders the same for everyone.
  */
 export function renderGuide(options: { owner: boolean; open: boolean; look: LookState }): string {
+  // The owner's pages are named to a visitor, not linked: the link would end at a sign-in.
+  const mine = (href: string, label: string): Html => (options.owner ? html`<a href="${href}">${label}</a>` : html`${label}`);
   const content = html`
     <h1>How to read this site</h1>
     <p class="lede">
@@ -204,10 +206,10 @@ export function renderGuide(options: { owner: boolean; open: boolean; look: Look
           same page shows what this server learned from your request. <a href="/scan/domain">A
           domain</a> reads any domain by lookups alone — SPF, DMARC, DKIM, MTA-STS, DNSSEC, CAA,
           HSTS, the certificate — and quotes every record beside its verdict.
-          <a href="/scan/network">The server's network</a> is the owner's: the LAN resolver tested with
+          ${mine("/scan/network", "The server's network")} is the owner's: the LAN resolver tested with
           canary names (real ad, tracker and malware domains taken from public blocklists, which a
           filtering resolver should refuse) from this server, and once a day what the internet sees of the public
-          address and what the router gives away. <a href="/scan/history">History</a> keeps every
+          address and what the router gives away. ${mine("/scan/history", "History")} keeps every
           run. <a href="/scan/devices">A device</a> reads what a computer runs from a script's
           report you paste — the Windows build, the browsers, the packages — and says which CVEs
           apply to those versions. <a href="/scan/traces">Traces</a> reads the files you pick — a

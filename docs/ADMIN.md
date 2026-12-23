@@ -367,7 +367,8 @@ fetched from an advertising domain, and nothing is uploaded anywhere.
 
 Reading is open when `BW_PUBLIC_READ` is true (the default; the public site holds no private
 data). Every write needs the owner: marking items, triage, the watchlist, fetching sources,
-writing a digest, the CSV export. The owner signs in with `BW_ADMIN_PASSWORD`; the session is a
+writing a digest, the CSV export. `/triage`, `/digest`, `/branding`, `/scan/network`,
+`/scan/history` and `/visitors` are the owner's to read as well. The owner signs in with `BW_ADMIN_PASSWORD`; the session is a
 signed HttpOnly SameSite=Strict cookie for thirty days, Secure behind TLS. Five wrong passwords
 from one address wait ten minutes. Every POST must come from the site's own pages, except
 `/mcp`: the MCP endpoint takes JSON-RPC posts from programs, follows the same read gating as the

@@ -19,7 +19,7 @@ import { setupSteps } from "../setup.ts";
  * app, the config, the database, the clock and the helpers every route shares.
  */
 export function mountReading(r: RouteContext): void {
-  const { app, db, now, who, requireOwner } = r;
+  const { app, db, now, who, requireOwner, keep } = r;
   app.get("/today", (req, res) => {
     const since = Number(str(req.query.since));
     const hours = since === 72 || since === 168 ? since : 24;
@@ -28,7 +28,9 @@ export function mountReading(r: RouteContext): void {
     const viewer = who(req, res);
     // The first-run list is the owner's; a visitor's Today is not drawn from the config at all.
     const setup = viewer.owner ? setupSteps(db, r.config) : undefined;
-    res.type("html").send(renderToday({ db, ...viewer, now: now(), hours, scope, setup }));
+    const page = renderToday({ db, ...viewer, now: now(), hours, scope, setup });
+    keep(req, res, "html", page);
+    res.type("html").send(page);
   });
   // Today's remedy rows end in a verb, so they end in a button: one update done is every CVE it
   // clears marked done, which is the same triage row the board and the CVE page write.

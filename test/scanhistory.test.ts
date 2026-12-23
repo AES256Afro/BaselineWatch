@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { migrate, openDatabase } from "../src/db.ts";
 import { listNetScans, scanTile, runVerdict, tallyRun } from "../src/scanhistory.ts";
-import { startTestApp } from "./helpers.ts";
+import { cookieFrom, formPost, startTestApp } from "./helpers.ts";
 
 /** The scans over time (S6): the stored runs as a history, and Today's one figure for the area. */
 
@@ -37,13 +37,15 @@ describe("the runs", () => {
     const app = await startTestApp({ env: { BW_ADMIN_PASSWORD: "x" }, now: () => now });
     try {
       seed(app.db);
-      const page = await (await fetch(`${app.base}/scan/history`)).text();
+      const cookie = cookieFrom(await formPost(app.base, "/login", { password: "x", next: "/" }));
+      const headers = { cookie };
+      expect((await fetch(`${app.base}/scan/history`)).status).toBe(403);
+      const page = await (await fetch(`${app.base}/scan/history`, { headers })).text();
       expect(page).toContain("Network check <span class=\"count\">2 runs</span>");
       expect(page).toContain("<b>1 newly resolving</b> (b.example)");
       expect(page).toContain("+1 silent");
-      expect(page).toContain("theirs alone to see");
       expect(page).toContain('aria-current="page"><b>History</b>');
-      const today = await (await fetch(`${app.base}/today`)).text();
+      const today = await (await fetch(`${app.base}/today`, { headers })).text();
       expect(today).toContain('<span><a href="/scan/history">Network check</a></span><b class="warn">1/3 · 1 canary resolved, 1 changed</b>');
     } finally {
       await app.close();

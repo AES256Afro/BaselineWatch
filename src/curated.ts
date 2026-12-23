@@ -193,6 +193,14 @@ export const curatedStores: readonly CuratedStore[] = [
     retiredBy: null,
   },
   {
+    where: "src/pages/wire.ts#promotion",
+    holds: "The words that open a publisher's own webinar, event or sponsored post, which the News does not lead with (it stays in the list)",
+    staleWhen: "a publisher marks its promotions another way and one leads the page again",
+    checkedBy: null,
+    reviewed: "2026-12-23",
+    retiredBy: null,
+  },
+  {
     where: "src/testplans.ts#patterns",
     holds: "Which STIG and mSCP checks belong to which test area",
     staleWhen: "a check's wording no longer matches its area's pattern",

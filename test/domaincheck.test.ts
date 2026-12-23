@@ -179,10 +179,10 @@ describe("the page", () => {
       expect(page).toContain("<li><code>TXT &quot;v=DMARC1; p=reject; rua=mailto:dmarc@good.example.net&quot;</code></li>");
       expect(page).toContain('<span class="state ok">Good</span>');
       expect(page).not.toContain('id="own"');
-      // The Scan page points here, and the menu has the four entries.
+      // The Scan page points here; the server's own network is in the owner's menu alone.
       const scan = await (await fetch(`${app.base}/scan`)).text();
       expect(scan).toContain('<a href="/scan/domain">check a domain</a>');
-      expect(scan).toContain("<b>The server&#39;s network</b>");
+      expect(scan).not.toContain("<b>The server&#39;s network</b>");
     } finally {
       await app.close();
     }

@@ -1007,14 +1007,19 @@ export function productOnPlatform(row: { cpes_json?: string | null; vendors_json
  */
 const figureCache = new WeakMap<DatabaseSync, { key: string; value: PlatformFigures[] }>();
 
-export function platformFigures(db: DatabaseSync, since: string): PlatformFigures[] {
+/** A string that differs once an ingest has changed any CVE figure. */
+function vulnDataMark(db: DatabaseSync): string {
   const marks = db
     .prepare(
       `SELECT (SELECT MAX(rowid) FROM vuln_changes) AS changed, (SELECT MAX(rowid) FROM exploits) AS exploits,
               (SELECT MAX(rowid) FROM vulns) AS vulns, (SELECT value FROM app_settings WHERE key = 'epss.date') AS epss`,
     )
     .get() as { changed: number | null; exploits: number | null; vulns: number | null; epss: string | null };
-  const key = `${marks.changed}|${marks.exploits}|${marks.vulns}|${marks.epss}|${since.slice(0, 13)}`;
+  return `${marks.changed}|${marks.exploits}|${marks.vulns}|${marks.epss}`;
+}
+
+export function platformFigures(db: DatabaseSync, since: string): PlatformFigures[] {
+  const key = `${vulnDataMark(db)}|${since.slice(0, 13)}`;
   const cached = figureCache.get(db);
   if (cached?.key === key) return cached.value;
   const value = countPlatformFigures(db, since);
@@ -1185,8 +1190,28 @@ export function vulnChanges(db: DatabaseSync, cveId: string, limit = 50): VulnCh
   return db.prepare("SELECT * FROM vuln_changes WHERE cve_id = ? ORDER BY observed_at DESC, id DESC LIMIT ?").all(cveId, limit) as unknown as VulnChangeRow[];
 }
 
+const windowCache = new WeakMap<DatabaseSync, { key: string; value: { changedSince: number; newSince: number } }>();
+
+/**
+ * The tiles' two window counts, kept until the data moves or the window's start enters another ten
+ * minutes. They are the same whatever the table's filters, and were counted again for every
+ * filtered page a crawler asked for: 20 ms of a 25 ms page over 47,000 CVEs.
+ */
+function windowCounts(db: DatabaseSync, sinceIso: string): { changedSince: number; newSince: number } {
+  const key = `${vulnDataMark(db)}|${sinceIso.slice(0, 15)}`;
+  const cached = windowCache.get(db);
+  if (cached?.key === key) return cached.value;
+  const n = (sql: string) => (db.prepare(sql).get(sinceIso) as { n: number }).n;
+  const value = {
+    // Any change observed in the window, first sightings included: the same set ?changed=1 lists and the Today tile counts.
+    changedSince: n(`SELECT COUNT(DISTINCT c.cve_id) AS n FROM vuln_changes c JOIN vulns v ON v.cve_id = c.cve_id WHERE c.observed_at >= ? AND ${liveSql}`),
+    newSince: n(`SELECT COUNT(*) AS n FROM vuln_changes c JOIN vulns v ON v.cve_id = c.cve_id WHERE c.observed_at >= ? AND c.field = 'new' AND ${liveSql}`),
+  };
+  windowCache.set(db, { key, value });
+  return value;
+}
+
 export function vulnStats(db: DatabaseSync, sinceIso: string): { total: number; kev: number; exploit: number; watch: number; changedSince: number; newSince: number } {
-  const n = (sql: string, ...params: string[]) => (db.prepare(sql).get(...params) as { n: number }).n;
   const row = db
     .prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(kev = 1), 0) AS kev, COALESCE(SUM(has_exploit = 1), 0) AS exploit, COALESCE(SUM(watch_hit = 1), 0) AS watch FROM vulns v WHERE ${liveSql}`)
     .get() as { total: number; kev: number; exploit: number; watch: number };
@@ -1195,9 +1220,7 @@ export function vulnStats(db: DatabaseSync, sinceIso: string): { total: number; 
     // One pass over the covering index (migration 0054); has_exploit is kept equal to the exploits
     // table by triggers (0045), so it counts the same CVEs the DISTINCT over exploits did.
     ...tallies,
-    // Any change observed in the window, first sightings included: the same set ?changed=1 lists and the Today tile counts.
-    changedSince: n(`SELECT COUNT(DISTINCT c.cve_id) AS n FROM vuln_changes c JOIN vulns v ON v.cve_id = c.cve_id WHERE c.observed_at >= ? AND ${liveSql}`, sinceIso),
-    newSince: n(`SELECT COUNT(*) AS n FROM vuln_changes c JOIN vulns v ON v.cve_id = c.cve_id WHERE c.observed_at >= ? AND c.field = 'new' AND ${liveSql}`, sinceIso),
+    ...windowCounts(db, sinceIso),
   };
 }
 

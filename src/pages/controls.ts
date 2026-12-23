@@ -3,7 +3,7 @@ import { authorityForSource, rungs, type Rung } from "../authorities.ts";
 import { html, type Html } from "../html.ts";
 import type { LookState } from "../look.ts";
 import { openDrafts, seriesOf } from "../publications.ts";
-import { licenceOf, stigProduct, stigRuleName, withheldFrom, type DocumentRow } from "../register.ts";
+import { isBlocklist, licenceOf, stigProduct, stigRuleName, withheldFrom, type DocumentRow } from "../register.ts";
 import { likePattern } from "../sql.ts";
 import { relativeTime } from "../time.ts";
 import { latestRegisterChanges, page } from "./layout.ts";
@@ -135,7 +135,7 @@ export const standardGroups: Group[] = [
 ];
 
 export function groupOf(sourceId: string): string {
-  if (/^(canary|adfection)-/.test(sourceId)) return "blocklists";
+  if (isBlocklist(sourceId)) return "blocklists";
   const rung = authorityForSource(sourceId)?.rung;
   if (rung && standardGroups.some((g) => g.id === rung)) return rung;
   return sourceId.startsWith("nist-") ? "nist-pubs" : "other";

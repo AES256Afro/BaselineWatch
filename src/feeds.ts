@@ -4,6 +4,7 @@ import { publicSummary } from "./api.ts";
 import { fleetPlatforms } from "./fleet.ts";
 import { html, type Html } from "./html.ts";
 import { parseJson } from "./json.ts";
+import { isBlocklist } from "./register.ts";
 import { platformChoiceName } from "./platforms.ts";
 import { activeVulnFilters } from "./pages/vulnerabilities.ts";
 import { productName } from "./version.ts";
@@ -228,9 +229,9 @@ export function robotsText(publicRead: boolean, baseUrl: string): string {
   return `User-agent: *\n${notForCrawlers.map((p) => `Disallow: ${p}`).join("\n")}\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`;
 }
 
-/** The pages worth a crawler's visit: the areas, each standard, each platform's baseline and guide. Not the CVEs; NVD has those. */
+/** The pages worth a crawler's visit: the areas, each standard, each platform's baseline and guide. Not the CVEs, which NVD has, nor the Scan's blocklists. */
 export function sitemapDocument(db: DatabaseSync, baseUrl: string): string {
-  const standards = (db.prepare("SELECT id FROM sources WHERE group_name = 'standards' AND enabled = 1 ORDER BY id").all() as { id: string }[]).map((s) => `/standards/${s.id}`);
+  const standards = (db.prepare("SELECT id FROM sources WHERE group_name = 'standards' AND enabled = 1 ORDER BY id").all() as { id: string }[]).filter((s) => !isBlocklist(s.id)).map((s) => `/standards/${s.id}`);
   const paths = [
     "/", "/today", "/standards", "/baselines", "/controls", "/stigs", "/register", "/atlas", "/learn", "/vulnerabilities", "/vulnerabilities/microsoft", "/scan", "/scan/traces", "/scan/guide", "/guide", "/feeds",
     ...standards,

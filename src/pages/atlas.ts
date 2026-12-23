@@ -137,7 +137,7 @@ export function renderAtlas(options: { db: DatabaseSync; owner: boolean; open: b
             <a href="/register"><small>Requirements changed</small><b>${v.changedRequirements}</b></a>
             <a href="/?kind=kev"><small>KEV additions</small><b>${v.kevAdditions}</b></a>
             <a href="/?kind=vulnerability"><small>Notable CVEs</small><b>${v.notableCves}</b></a>
-            <a href="/triage#affects"><small>Affects us (open)</small><b>${v.affectsUs}</b></a>
+            ${owner ? html`<a href="/triage#affects"><small>Affects us (open)</small><b>${v.affectsUs}</b></a>` : ""}
           </div>
         </section>
         <section class="box">

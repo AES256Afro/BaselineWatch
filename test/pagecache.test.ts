@@ -31,7 +31,7 @@ describe("the page cache", () => {
     expect(cache.get("f", 1)).toBeUndefined();
   });
 
-  it("keys the table by look and query, the CSV by query alone, and nothing else", () => {
+  it("keys a page by look and query, the CSV by query alone, and nothing it does not hold", () => {
     const get = (url: string, method = "GET") => ({ method, path: url.split("?")[0] ?? url, originalUrl: url });
     expect(pageCacheKey(get("/vulnerabilities?kev=1"), look)).toBe("table console system ?kev=1");
     expect(pageCacheKey(get("/Vulnerabilities"), { look: "register", scheme: "dark" })).toBe("table register dark ");
@@ -39,7 +39,9 @@ describe("the page cache", () => {
     expect(pageCacheKey(get("/vulnerabilities", "HEAD"), look)).not.toBeNull();
     expect(pageCacheKey(get("/vulnerabilities", "POST"), look)).toBeNull();
     expect(pageCacheKey(get("/vulnerabilities/CVE-2026-1"), look)).toBeNull();
-    expect(pageCacheKey(get("/search?q=x"), look)).toBeNull();
+    expect(pageCacheKey(get("/standards"), look)).toBeNull();
+    expect(pageCacheKey(get("/search?q=x"), look)).toBe("/search console system ?q=x");
+    expect(pageCacheKey(get("/"), look, true)).not.toBe(pageCacheKey(get("/"), look));
   });
 });
 

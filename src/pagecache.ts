@@ -2,7 +2,8 @@ import type { Request } from "express";
 import type { LookChoice } from "./look.ts";
 
 /**
- * The vulnerability table and its CSV as a stranger sees them, kept in memory for a few minutes.
+ * The pages that cost the most to draw — the vulnerability table and its CSV, the News, Today,
+ * Search and Patch Tuesday — as a stranger sees them, kept in memory for a few minutes.
  *
  * Cloudflare keeps the same answers at its edge, but it cannot tell one look from another (a
  * cache key by cookie is not on the Free plan), so the edge rule passes every request carrying a
@@ -21,6 +22,7 @@ export interface CachedAnswer {
 export interface PageCache {
   get(key: string, at: number): CachedAnswer | undefined;
   set(key: string, answer: CachedAnswer, at: number): void;
+  clear(): void;
   readonly size: number;
   readonly bytes: number;
 }
@@ -64,6 +66,10 @@ export function createPageCache({ ttlMs = pageCacheMs, maxBytes = pageCacheBytes
         drop(oldest);
       }
     },
+    clear() {
+      entries.clear();
+      bytes = 0;
+    },
     get size() {
       return entries.size;
     },
@@ -75,17 +81,21 @@ export function createPageCache({ ttlMs = pageCacheMs, maxBytes = pageCacheBytes
 
 const tablePath = /^\/vulnerabilities$/i;
 const csvPath = /^\/vulnerabilities\.csv$/i;
+const newsPath = /^\/$/;
+const otherPaths = /^\/(today|search|vulnerabilities\/microsoft)$/i;
 
 /**
- * The key for a cacheable request, or null. Only GET and HEAD of the two answers qualify; the CSV
- * reads no look, so every look shares it. The query is kept as sent: two spellings of one filter
+ * The key for a cacheable request, or null. Only GET and HEAD of the pages above qualify; the CSV
+ * reads no look, so every look shares it, and the News reads the browser's choice about AI stories. The query is kept as sent: two spellings of one filter
  * are two entries, which costs memory and never a wrong answer.
  */
-export function pageCacheKey(req: Pick<Request, "method" | "path" | "originalUrl">, look: LookChoice): string | null {
+export function pageCacheKey(req: Pick<Request, "method" | "path" | "originalUrl">, look: LookChoice, hideAi = false): string | null {
   if (req.method !== "GET" && req.method !== "HEAD") return null;
   const at = req.originalUrl.indexOf("?");
   const query = at < 0 ? "" : req.originalUrl.slice(at);
   if (csvPath.test(req.path)) return `csv ${query}`;
   if (tablePath.test(req.path)) return `table ${look.look} ${look.scheme} ${query}`;
+  if (newsPath.test(req.path)) return `news ${hideAi ? "no-ai" : "ai"} ${look.look} ${look.scheme} ${query}`;
+  if (otherPaths.test(req.path)) return `${req.path.toLowerCase()} ${look.look} ${look.scheme} ${query}`;
   return null;
 }

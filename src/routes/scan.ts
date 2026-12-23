@@ -152,7 +152,7 @@ export function mountScan(r: RouteContext): void {
   // The network check (M12.3): the stored daily scan, and the owner's switches. The scan is
   // opt-in because it sends packets on the owner's network; the dashboard tokens are stored in
   // app_settings, used only against the address the owner gave, and never rendered.
-  app.get("/scan/network", (req, res) => {
+  app.get("/scan/network", requireOwner, (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.type("html").send(renderScanNetwork({ db, ...who(req, res), now: now(), notice: flashText(req, res, secureCookies(req)) }));
   });
@@ -213,7 +213,7 @@ export function mountScan(r: RouteContext): void {
     const latest: LatestRelease | null = latestBrowser(db, browser, version);
     res.json(latest ? { browser, latest: latest.version, newerLine: latest.newerLine, newer: latest.newer.slice(0, 8).map((n) => ({ title: n.title, url: n.url, version: n.version, published: n.published_at })) } : { browser, latest: null, newerLine: null, newer: [] });
   });
-  app.get("/scan/history", (req, res) => {
+  app.get("/scan/history", requireOwner, (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.type("html").send(renderScanHistory({ db, ...who(req, res), now: now() }));
   });
