@@ -2,7 +2,7 @@
 
 Each version is a tag and an image: `ghcr.io/aes256afro/baselinewatch:<version>`.
 
-## Unreleased
+## 0.61.0 — 2026-12-23
 
 A visitor sees the reading and not the owner's desk, and the heavy pages cost less. No migration.
 
