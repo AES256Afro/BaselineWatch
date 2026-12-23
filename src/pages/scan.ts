@@ -219,6 +219,8 @@ function row(check: CheckRow): Html {
 export function renderScan({ owner, open, look, probeOrigin, network, seen, exposure, exposureError }: ScanPageOptions): string {
   const rows = checkRows(probeOrigin).map(row);
   const privacy = privacyRows().map(row);
+  // The page behind it is the owner's; a visitor is told of the check and not sent to a sign-in.
+  const netCheck = owner ? html`<a href="/scan/network">network check</a>` : "network check";
   const content = html`<section class="scan" id="scan" data-probe-origin="${probeOrigin ?? ""}">
   <p class="crumbs"><a href="/">Home</a><span>›</span><b>Scan</b></p>
   <h1>Scan <span class="arrow">this browser: ads and filtering DNS</span></h1>
@@ -252,8 +254,8 @@ export function renderScan({ owner, open, look, probeOrigin, network, seen, expo
           <div>
             <div class="t">Every device on your network</div>
             ${network
-              ? html`<p class="d">No web page can test this; this server can, because it sits on the LAN. The <a href="/scan/network">network check</a> resolved ${network.total} canary names through the resolver this network hands out${network.scan.resolver ? html` (<code>${network.scan.resolver}</code>)` : ""}: ${network.sinkholed} sinkholed, ${network.resolved} resolved${network.timeout ? html`, ${network.timeout} unanswered` : ""}. A sinkholed canary is blocked for every device using that resolver.</p>`
-              : html`<p class="d">No web page can test this. This server can, because it sits on the LAN: the <a href="/scan/network">network check</a> resolves canary names through the resolver the router hands out, daily, once the owner turns it on. The guide's <a href="/scan/guide/windows#router">router</a> and <a href="/scan/guide/windows#network">network</a> sections say what to set on the router and how to prove each setting from any device.</p>`}
+              ? html`<p class="d">No web page can test this; this server can, because it sits on the LAN. The ${netCheck} resolved ${network.total} canary names through the resolver this network hands out${network.scan.resolver ? html` (<code>${network.scan.resolver}</code>)` : ""}: ${network.sinkholed} sinkholed, ${network.resolved} resolved${network.timeout ? html`, ${network.timeout} unanswered` : ""}. A sinkholed canary is blocked for every device using that resolver.</p>`
+              : html`<p class="d">No web page can test this. This server can, because it sits on the LAN: the ${netCheck} resolves canary names through the resolver the router hands out, daily, once the owner turns it on. The guide's <a href="/scan/guide/windows#router">router</a> and <a href="/scan/guide/windows#network">network</a> sections say what to set on the router and how to prove each setting from any device.</p>`}
           </div>
           ${network
             ? html`<span class="state ${runVerdict(network) === "enforced" ? "ok" : "warn"}">${network.sinkholed} / ${network.total} sinkholed</span>`

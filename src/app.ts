@@ -31,7 +31,7 @@ import { mountBaselines } from "./routes/baselines.ts";
 import { publicDir, type RouteContext } from "./routes/context.ts";
 import { mountDesk } from "./routes/desk.ts";
 import { mountFeeds } from "./routes/feeds.ts";
-import { mountNews } from "./routes/news.ts";
+import { hidesAi, mountNews } from "./routes/news.ts";
 
 import { mountScan } from "./routes/scan.ts";
 import { mountSearch } from "./routes/search.ts";
@@ -596,9 +596,19 @@ export function createApp(ctx: AppContext): Express {
   // Ahead of the allowance: an answer already drawn costs nothing worth charging, and a scraper
   // that repeats one must not spend the shared budget a reader's first request needs.
   const pageCache = createPageCache();
+  const keyOf = (req: Request): string | null => pageCacheKey(req, lookOf(req), hidesAi(req));
+  const keep: RouteContext["keep"] = (req, res, type, body, headers = {}) => {
+    if (res.locals.owner === true) return;
+    const key = keyOf(req);
+    if (key !== null) pageCache.set(key, { type, body, headers }, now().getTime());
+  };
   app.use((req, res, next) => {
-    if (res.locals.owner === true) return next();
-    const key = pageCacheKey(req, lookOf(req));
+    if (res.locals.owner === true) {
+      // What the owner saves (the site's name, a source, a decision) shows to every reader at once.
+      if (req.method === "POST") res.once("prefinish", () => pageCache.clear());
+      return next();
+    }
+    const key = keyOf(req);
     const hit = key === null ? undefined : pageCache.get(key, now().getTime());
     if (!hit) return next();
     for (const [name, value] of Object.entries(hit.headers)) res.setHeader(name, value);
@@ -620,7 +630,7 @@ export function createApp(ctx: AppContext): Express {
     next();
     res.locals.syncMs = performance.now() - started;
   });
-  const routeContext: RouteContext = { app, config, db, now, ctx, lookOf, who, requireOwner, secureCookies, brandMarks, pageCache };
+  const routeContext: RouteContext = { app, config, db, now, ctx, lookOf, who, requireOwner, secureCookies, brandMarks, keep };
   mountNews(routeContext);
   mountReading(routeContext);
   mountStandards(routeContext);

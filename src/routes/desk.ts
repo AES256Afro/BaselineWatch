@@ -167,7 +167,7 @@ export function mountDesk(r: RouteContext): void {
     res.redirect(303, "/watchlist");
   });
 
-  app.get("/triage", (req, res) => {
+  app.get("/triage", requireOwner, (req, res) => {
     const offset = Number(str(req.query.offset, 9) ?? 0);
     const viewer = who(req, res);
     res.type("html").send(
@@ -258,7 +258,7 @@ export function mountDesk(r: RouteContext): void {
     res.type("html").send(renderVisitors({ report: visitReport(db, { now: at, timeZone: config.timeZone, days, host }), now: at, timeZone: config.timeZone, counting: config.visits, ...who(req, res) }));
   });
 
-  app.get("/digest", (req, res) => {
+  app.get("/digest", requireOwner, (req, res) => {
     res.type("html").send(renderDigest({ db, ...who(req, res), now: now(), period: config.digest, hour: config.digestHour, timeZone: config.timeZone, notifyConfigured: parseNotifyUrl(config.notifyUrl) !== null, baseUrl: config.baseUrl }));
   });
   app.post("/digest/run", requireOwner, async (_req, res) => {
@@ -329,7 +329,7 @@ export function mountDesk(r: RouteContext): void {
   };
   // Branding (the Desk): the owner picks one of the repo's marks or uploads an image, and every
   // page wears it at once. The bytes go to the blob store; app_settings carries hash and type.
-  app.get("/branding", (req, res) => {
+  app.get("/branding", requireOwner, (req, res) => {
     res.type("html").send(renderBranding({ brand: readBrand(db), marks: brandMarks, ...who(req, res), notice: flashText(req, res, secureCookies(req)) }));
   });
   app.get("/branding/marks/:id", (req, res, next) => {

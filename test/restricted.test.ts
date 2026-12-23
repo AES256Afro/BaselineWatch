@@ -247,11 +247,10 @@ describe("a licence-restricted source", () => {
     expect(ownerEntry).toContain(">added<");
     expect((await fetch(`${app.base}/standards/${sourceId}/${v2.id}/not-on-any-list.example`, { headers: { cookie } })).status).toBe(404);
 
-    // A triaged entry is named on the board for the owner alone; a visitor's card leads to the release.
+    // A triaged entry is named on the board, which is the owner's: a visitor gets the sign-in.
     expect((await formPost(app.base, "/triage", { kind: "control", id: String(v2.id), key: added, state: "reviewing", back: "/triage" }, cookie)).status).toBe(303);
     const board = await get("/triage");
-    expect(board).toContain("withheld (licence) (Phishing canaries (OpenPhish) feed");
-    expect(board).toContain(`href="/standards/${sourceId}/${v2.id}"`);
+    expect(board).toContain("That page is the owner&#39;s");
     none(board, "the triage board");
     const ownerBoard = await get("/triage", true);
     expect(ownerBoard).toContain(`${added} Phishing canary (Phishing canaries (OpenPhish) feed`);

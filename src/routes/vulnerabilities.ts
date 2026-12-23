@@ -7,7 +7,6 @@ import { patchTuesdayCsv, renderPatchTuesday, type PatchTuesdayOptions } from ".
 import { renderVulnDetail, renderVulnNotHeld, renderVulnList } from "../pages/vulnerabilities.ts";
 
 import { safeFilename } from "../paths.ts";
-import { pageCacheKey } from "../pagecache.ts";
 import { vulnsCsv } from "../vulns.ts";
 import { ignoredVulnParams, str, vulnFilters } from "./query.ts";
 import { type RouteContext } from "./context.ts";
@@ -17,13 +16,7 @@ import { type RouteContext } from "./context.ts";
  * app, the config, the database, the clock and the helpers every route shares.
  */
 export function mountVulnerabilities(r: RouteContext): void {
-  const { app, config, db, now, who, lookOf, pageCache } = r;
-  /** Keeps a stranger's answer for the next request like it; the owner's is theirs alone. */
-  const keep = (req: Request, res: Response, type: string, body: string, headers: Record<string, string> = {}): void => {
-    if (res.locals.owner === true) return;
-    const key = pageCacheKey(req, lookOf(req));
-    if (key !== null) pageCache.set(key, { type, body, headers }, now().getTime());
-  };
+  const { app, config, db, now, who, keep } = r;
   app.get("/vulnerabilities", (req, res) => {
     const owner = res.locals.owner === true;
     const filters = vulnFilters(req.query as Record<string, unknown>, now(), owner);
@@ -54,6 +47,7 @@ export function mountVulnerabilities(r: RouteContext): void {
     const options = patchOptions(req, res);
     const html = options && renderPatchTuesday(options);
     if (!html) return next();
+    keep(req, res, "html", html);
     res.type("html").send(html);
   });
   app.get("/vulnerabilities/microsoft.csv", (req, res, next) => {

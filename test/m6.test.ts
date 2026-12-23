@@ -262,14 +262,13 @@ describe("triage and digest pages", () => {
     app = await startTestApp({ env: { BW_ADMIN_PASSWORD: "hunter2hunter2", BW_BASE_URL: "https://cybercard.net" }, now: () => at });
     const kev = getSource(app.db, "cisa-kev")!;
     await ingestSource(app.db, app.dataDir, kev, { http: fakeHttp({ [kev.url]: { bytes: fixture("kev.json") } }), now: () => at });
-    const board = await (await fetch(`${app.base}/triage`)).text();
+    const cookie = cookieFrom(await formPost(app.base, "/login", { password: "hunter2hunter2", next: "/" }));
+    expect((await fetch(`${app.base}/triage`)).status).toBe(403);
+    const board = await (await fetch(`${app.base}/triage`, { headers: { cookie } })).text();
     // The 2021 entry is the backlog, not the inbox: older than thirty days and not on the watchlist.
     expect(board).toContain('<h2><a href="#new">Inbox</a> <span class="count"><a href="#new">2</a></span></h2>');
     expect(board).toContain('<a href="#affects">0 affect us</a> · <a href="#reviewing">0 reviewing</a> · <a href="#done">0 done</a>');
     expect(board).toContain("Ahsay AhsayCBS");
-    expect(board).not.toContain("Affects us</button>");
-
-    const cookie = cookieFrom(await formPost(app.base, "/login", { password: "hunter2hunter2", next: "/" }));
     const itemId = (app.db.prepare("SELECT id FROM items WHERE external_id = 'CVE-2026-105134'").get() as { id: number }).id;
     expect((await formPost(app.base, "/triage", { kind: "item", id: String(itemId), key: "", state: "affects", back: "/triage" })).status).toBe(403);
     const moved = await formPost(app.base, "/triage", { kind: "item", id: String(itemId), key: "", state: "affects", back: "/triage" }, cookie);
@@ -308,11 +307,11 @@ describe("triage and digest pages", () => {
     const detailId = (app.db.prepare("SELECT id FROM items LIMIT 1").get() as { id: number }).id;
     void detailId;
 
-    const digestBefore = await (await fetch(`${app.base}/digest`)).text();
+    const digestBefore = await (await fetch(`${app.base}/digest`, { headers: { cookie } })).text();
     expect(digestBefore).toContain("No digest yet.");
     expect(digestBefore).toContain("No notifier is configured");
     expect((await formPost(app.base, "/digest/run", {}, cookie)).status).toBe(303);
-    const digestAfter = await (await fetch(`${app.base}/digest`)).text();
+    const digestAfter = await (await fetch(`${app.base}/digest`, { headers: { cookie } })).text();
     expect(digestAfter).toContain('<section class="box digest" id="latest"><h2><a href="#latest">Daily digest</a> <span class="count"><a href="#latest">');
     expect(digestAfter).toContain("Known exploited (CISA KEV): 3 added");
     expect(digestAfter).toContain("digest · not sent: no notifier");

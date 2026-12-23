@@ -3,6 +3,7 @@ import { kevCalendar, opmlDocument, sitemapDocument, vulnFeed, wireFeed } from "
 import { renderFeeds } from "../pages/feeds.ts";
 import { type RouteContext } from "./context.ts";
 import { vulnFilters, wireFilters } from "./query.ts";
+import { frontPage } from "../wire.ts";
 
 /**
  * Feeds: the News and the Vulnerabilities table as RSS, the sources as OPML, KEV due dates as a
@@ -22,7 +23,7 @@ export function mountFeeds(r: RouteContext): void {
     res.send(body);
   };
   const self = (path: string): string => `${config.baseUrl}${path}`;
-  app.get("/feed.xml", (req, res) => send(res, "application/rss+xml; charset=utf-8", wireFeed(db, config.baseUrl, wireFilters(req.query as Record<string, unknown>), self(req.originalUrl))));
+  app.get("/feed.xml", (req, res) => send(res, "application/rss+xml; charset=utf-8", wireFeed(db, config.baseUrl, frontPage(wireFilters(req.query as Record<string, unknown>)), self(req.originalUrl))));
   app.get("/vulnerabilities/feed.xml", (req, res) => send(res, "application/rss+xml; charset=utf-8", vulnFeed(db, config.baseUrl, vulnFilters(req.query as Record<string, unknown>, now(), res.locals.owner === true), self(req.originalUrl), res.locals.owner === true)));
   app.get("/sources.opml", (_req, res) => send(res, "text/x-opml; charset=utf-8", opmlDocument(db, config.baseUrl)));
   app.get("/vulnerabilities/kev.ics", (req, res) => {

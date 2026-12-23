@@ -48,7 +48,8 @@ describe("the anonymous budget charges the event loop, not the wait (S4-1)", () 
   });
 
   it("serves a light reader when everyone's share is spent, and says so neutrally to the rest", async () => {
-    // Every reading of the clock is 400 ms after the last: each request costs a second or two.
+    // Every reading of the clock is 400 ms after the last: each request costs a second or two. Each
+    // search is a new one, since a repeat is answered from memory and charged to nobody.
     let t = realNow();
     vi.spyOn(performance, "now").mockImplementation(() => (t += 400));
     const app = await startTestApp({ now: () => now, env: { BW_ADMIN_PASSWORD: "x" } });
@@ -57,7 +58,7 @@ describe("the anonymous budget charges the event loop, not the wait (S4-1)", () 
       for (let i = 1; i < 200 && busyText === null; i++) {
         const address = `10.30.${Math.floor(i / 200)}.${(i % 200) + 1}`;
         for (let j = 0; j < 10; j++) {
-          const res = await fetch(`${app.base}/search?q=a`, from(address));
+          const res = await fetch(`${app.base}/search?q=a${i}x${j}`, from(address));
           if (res.status === 503) busyText = await res.text();
           else await res.arrayBuffer();
           if (res.status !== 200) break;
@@ -67,7 +68,7 @@ describe("the anonymous budget charges the event loop, not the wait (S4-1)", () 
       // A new address that has had its fair part is refused heavy work but still reads the News,
       // a CVE's page and an image.
       const light = async (address: string, path: string): Promise<number> => {
-        await (await fetch(`${app.base}/search?q=b`, from(address))).arrayBuffer();
+        await (await fetch(`${app.base}/search?q=${address}${path}`, from(address))).arrayBuffer();
         const res = await fetch(`${app.base}${path}`, from(address));
         await res.arrayBuffer();
         return res.status;

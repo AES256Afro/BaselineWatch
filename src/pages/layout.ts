@@ -123,6 +123,8 @@ const scanGroup: Area[] = ["scan", "scan-domain", "scan-devices", "scan-traces",
 const deskGroup: Area[] = ["fleet", "triage", "watchlist", "saved"];
 const deskInstance: Area[] = ["sources", "digest", "visitors"];
 const deskLook: Area[] = ["appearance", "branding"];
+/** What only the owner can use, or what shows a stranger nothing: left out of a visitor's menus. */
+const ownerAreas: ReadonlySet<Area> = new Set<Area>(["fleet", "triage", "watchlist", "saved", "digest", "visitors", "branding", "scan-devices", "scan-network", "scan-history"]);
 
 export interface PageOptions {
   title: string;
@@ -151,15 +153,15 @@ export interface PageOptions {
   script?: string | undefined;
 }
 
-/** The Register's newest changes, for the ribbon under the masthead and anywhere else that glances at it. */
-export function latestRegisterChanges(db: DatabaseSync, limit = 3): { documentId: number; sourceId: string; documentKey: string; name: string; versionLabel: string | null; at: string; changeCount: number; previousId: number | null }[] {
+/** The Register's newest releases; with `changed`, only those of a standard (not the Scan's blocklists) in which a control changed. */
+export function latestRegisterChanges(db: DatabaseSync, limit = 3, options: { changed?: boolean } = {}): { documentId: number; sourceId: string; documentKey: string; name: string; versionLabel: string | null; at: string; changeCount: number; previousId: number | null }[] {
   const rows = db
     .prepare(
       `SELECT d.id AS documentId, d.source_id AS sourceId, d.document_key AS documentKey, s.name, d.title, d.version_label AS versionLabel,
               COALESCE(d.published_at, d.parsed_at) AS at, d.previous_document_id AS previousId,
               (SELECT COUNT(*) FROM changes c WHERE c.to_document_id = d.id) AS changeCount
        FROM documents d JOIN sources s ON s.id = d.source_id
-       WHERE s.group_name = 'standards'
+       WHERE s.group_name = 'standards'${options.changed ? " AND s.id NOT GLOB 'canary-*' AND s.id NOT GLOB 'adfection-*' AND EXISTS (SELECT 1 FROM changes c WHERE c.to_document_id = d.id)" : ""}
        ORDER BY at DESC, d.id DESC LIMIT ?`,
     )
     .all(limit) as { documentId: number; sourceId: string; documentKey: string; name: string; title: string | null; versionLabel: string | null; at: string; changeCount: number; previousId: number | null }[];
@@ -167,12 +169,12 @@ export function latestRegisterChanges(db: DatabaseSync, limit = 3): { documentId
   return rows.map(({ title, ...r }) => (r.sourceId === "disa-stigs" ? { ...r, name: `${stigProduct(title, r.documentKey)} STIG` } : r));
 }
 
-/** The amber Register ribbon: the latest standards changes ride the page, each linking into its diff. */
+/** The amber Register ribbon: the latest releases that changed a standard ride the page, each linking into its diff. A republished copy and a first version are on the Register. */
 export function registerStrip(db: DatabaseSync, now: Date): Html {
   // A publisher that issues one version as several documents (800-53B's three baselines) is one
   // entry here; three identical lines in a row read as a fault.
   const seen = new Set<string>();
-  const rows = latestRegisterChanges(db, 12)
+  const rows = latestRegisterChanges(db, 12, { changed: true })
     .filter((r) => {
       // Only a profile family is one release in several documents; two STIGs that share a
       // version label (V2R11 of Windows 11 and of Server 2022) are two releases.
@@ -185,7 +187,7 @@ export function registerStrip(db: DatabaseSync, now: Date): Html {
   if (rows.length === 0) return html``;
   const entries = rows.map(
     (r, i) =>
-      html`${i > 0 ? html`<span class="dot">·</span>` : ""}<a href="/standards/${r.sourceId}/${r.documentId}">${r.name}${r.versionLabel ? html` ${r.versionLabel}` : ""}: ${r.changeCount > 0 ? html`${r.changeCount} changed` : r.previousId === null ? "first version" : "republished, nothing changed"}</a> <span class="when">${relativeTime(r.at, now)}</span>`,
+      html`${i > 0 ? html`<span class="dot">·</span>` : ""}<a href="/standards/${r.sourceId}/${r.documentId}">${r.name}${r.versionLabel ? html` ${r.versionLabel}` : ""}: ${r.changeCount} changed</a> <span class="when">${relativeTime(r.at, now)}</span>`,
   );
   // The strip scrolls sideways when the releases do not fit, which on a phone is always. It is a
   // labelled, focusable region so a keyboard can reach and scroll it, and it ends in the way out:
@@ -225,6 +227,7 @@ export function page({ title, active, content, meta, owner, open, strip, look, s
     const item = areas[area];
     return html`<a class="entry" href="${item.path}"${area === active ? html` aria-current="page"` : ""}><b>${item.label}</b>${item.blurb ? html`<small>${item.blurb}</small>` : ""}</a>`;
   };
+  const shown = (group: Area[]): Area[] => group.filter((a) => owner || !ownerAreas.has(a));
   const session =
     owner === undefined || open
       ? ""
@@ -279,7 +282,7 @@ ${script ? html`<script type="module" src="${script}?v=${productVersion}"></scri
       </details><details name="mast" class="group${scanGroup.includes(active) ? " on" : ""}">
         <summary>Scan</summary>
         <div class="menu wide">
-          ${scanGroup.map((a) => entry(a))}
+          ${shown(scanGroup).map((a) => entry(a))}
         </div>
       </details>
     </nav>
@@ -288,14 +291,16 @@ ${script ? html`<script type="module" src="${script}?v=${productVersion}"></scri
     <details name="mast" class="group desk${[...deskGroup, ...deskInstance, ...deskLook].includes(active) ? " on" : ""}">
       <summary>Desk</summary>
       <div class="menu right wide">
-        <span class="cap">Your fleet and your work</span>
-        ${deskGroup.filter((a) => owner || a !== "watchlist").map((a) => entry(a))}${owner ? html`<a class="entry" href="/?starred=1"><b>Starred</b><small>the news items you kept</small></a>` : ""}
-        <hr>
+        ${owner
+          ? html`<span class="cap">Your fleet and your work</span>
+        ${deskGroup.map((a) => entry(a))}<a class="entry" href="/?starred=1"><b>Starred</b><small>the news items you kept</small></a>
+        <hr>`
+          : ""}
         <span class="cap">This instance</span>
-        ${deskInstance.filter((a) => owner || a !== "visitors").map((a) => entry(a))}
+        ${shown(deskInstance).map((a) => entry(a))}
         <hr>
         <span class="cap">How it is drawn</span>
-        ${deskLook.map((a) => entry(a))}
+        ${shown(deskLook).map((a) => entry(a))}
         ${session}
       </div>
     </details>

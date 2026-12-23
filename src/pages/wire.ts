@@ -83,12 +83,19 @@ export interface NewsPageOptions {
   look: LookState;
 }
 
-/** The four newest stories as image cards, BleepingComputer-fashion; a § placeholder when a story brought no image. */
+/** A headline that sells a seat rather than reports: publishers put their own webinars and events in the feed, marked like this. */
+const promotion = /^\W*(?:(?:free |live |upcoming |on-demand )?(?:virtual (?:event|summit)|webinar|webcast)|sponsored(?: content| post)?|advertorial)\b\s*[\]:|–—-]/i;
+
+/** The stories the front page leads with: articles that brought an image and are not a publisher's own promotion. */
+export function leadStories<T extends Pick<WireItem, "kind" | "image_blob" | "title">>(items: T[], limit = 4): T[] {
+  return items.filter((i) => i.kind === "article" && i.image_blob && !promotion.test(i.title)).slice(0, limit);
+}
+
+/** The newest stories as image cards. */
 function featuredCards(items: WireItem[]): Html {
   const cards = items.map((item) => {
-    const art = item.image_blob ? html`<img src="/img/${item.image_blob}" alt="" loading="lazy">` : html`<span class="ph" aria-hidden="true">§</span>`;
-    const inner = html`${art}<span class="fsrc">${item.source_name}</span><h3><span>${item.title}</span></h3>`;
-    return item.url ? html`<a class="fcard${item.image_blob ? "" : " noimg"}" href="${item.url}" ${newTabIf(item.url)}>${inner}</a>` : html`<div class="fcard${item.image_blob ? "" : " noimg"}">${inner}</div>`;
+    const inner = html`<img src="/img/${item.image_blob}" alt=""><span class="fsrc">${item.source_name}</span><h3><span>${item.title}</span></h3>`;
+    return item.url ? html`<a class="fcard" href="${item.url}" ${newTabIf(item.url)}>${inner}</a>` : html`<div class="fcard">${inner}</div>`;
   });
   return html`<div class="feat" aria-label="Latest, featured">${cards}</div>`;
 }
@@ -115,8 +122,8 @@ export function renderNews({ db, filters: asked, owner, open, now, look }: NewsP
   const last = fetched[fetched.length - 1];
   // The front page leads with image cards; a filtered or paged view is the plain list.
   const plain = !filters.source && !filters.group && !filters.kind && !filters.q && !filters.unread && !filters.starred && !filters.before && !filters.platform && !filters.danger && !filters.topic;
-  const featured = plain ? items.slice(0, 4) : [];
-  const listed = plain ? items.slice(featured.length) : items;
+  const featured = plain ? leadStories(items) : [];
+  const listed = items.filter((i) => !featured.includes(i));
   // The fix line on a CVE or KEV item: the same facts as the CVE page's Fix panel, in one sentence.
   const fixes = items.some((i) => i.kind === "vulnerability" || i.kind === "kev") ? fixContext(db) : null;
   const fixLine = (item: WireItem): Html => {
@@ -174,7 +181,7 @@ export function renderNews({ db, filters: asked, owner, open, now, look }: NewsP
     (c) => html`<li class="${filters.source === c.source_id ? "on" : ""}"><a href="${query(filters, { source: c.source_id, before: undefined })}">${c.name}</a><b>${owner ? html`<a href="${query(filters, { source: c.source_id, unread: true, before: undefined })}">${c.unread ?? 0}</a>` : c.total}</b></li>`,
   );
 
-  // The desk box: the owner's queue at a glance, or the sign-in prompt on the public site.
+  // The desk box: the owner's queue at a glance.
   const tc = owner ? triageCounts(db) : null;
   const deskBox = owner
     ? html`<section class="box desk-box">
@@ -187,9 +194,7 @@ export function renderNews({ db, filters: asked, owner, open, now, look }: NewsP
           <li><a href="/branding">Branding</a></li>
         </ul>
       </section>`
-    : open
-      ? ""
-      : html`<section class="box desk-box"><h2><a href="/login">Owner's desk</a></h2><p class="small">Triage, watchlist, digest and sources live in the Desk menu. <a href="/login">Sign in</a> to see your queue here.</p></section>`;
+    : "";
 
   // In the KEV lately: the newest catalog entries, each linking to its CVE page when it has one.
   const kevRows = db
@@ -266,6 +271,7 @@ export function renderNews({ db, filters: asked, owner, open, now, look }: NewsP
                 ${filters.topic ? html`<input type="hidden" name="topic" value="${filters.topic}">` : ""}
                 ${filters.hideAi ? html`<input type="hidden" name="ai" value="hide">` : ""}
                 ${filters.starred ? html`<input type="hidden" name="starred" value="1">` : ""}
+                ${filters.unread ? html`<input type="hidden" name="unread" value="1">` : ""}
                 <input type="hidden" name="back" value="${current}">
                 <button type="submit">Mark all read</button>
               </form>`

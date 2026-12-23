@@ -3,7 +3,7 @@ import type { ItemKind } from "./adapters/types.ts";
 import { html, type Html } from "./html.ts";
 import { newsQuery, platformKeysOf, type PlatformChoice } from "./platforms.ts";
 import { aiHeadlineQuery, aiItemSql } from "./topics.ts";
-import { dangerSql, liveSql } from "./vulns.ts";
+import { dangerSql, epssNotable, liveSql } from "./vulns.ts";
 
 /**
  * The News timeline's queries: the filters a reader can set, the page of items they select with
@@ -30,7 +30,20 @@ export interface WireFilters {
   topic?: "ai" | undefined;
   /** Leave the AI stories out: a reader's choice, kept in a cookie, or `ai=hide` on a link. Ignored when `topic` asks for them. */
   hideAi?: boolean | undefined;
+  /** Leave out the CVEs that are only newly critical: the front page's rule (`frontPage`). */
+  hideRoutineCves?: boolean | undefined;
   limit?: number;
+}
+
+/**
+ * The News with no filter of its own leaves out a CVE that is critical and nothing more: a dozen
+ * arrive a day and they pushed the stories down the page. Exploited, likely to be (EPSS) and, for
+ * the owner, watched ones stay. Any filter or search shows them all, as does "Notable CVEs", and
+ * so does "Unread only", whose count includes them.
+ */
+export function frontPage(filters: WireFilters): WireFilters {
+  const filtered = filters.source || filters.group || filters.kind || filters.q || filters.platform || filters.danger || filters.topic || filters.starred || filters.unread;
+  return filtered ? filters : { ...filters, hideRoutineCves: true };
 }
 
 export interface WireItem {
@@ -137,6 +150,12 @@ function build(filters: WireFilters, options: { copies?: boolean; owner?: boolea
   } else if (filters.hideAi) {
     clauses.push(`NOT ${aiItemSql}`);
     params.push(aiHeadlineQuery);
+  }
+  if (filters.hideRoutineCves) {
+    // Correlated on the unique cve_id, so the page's fifty rows cost fifty lookups. A visitor's
+    // list does not keep a watched CVE: its presence alone would name what the owner runs.
+    clauses.push(`NOT (i.kind = 'vulnerability' AND EXISTS (SELECT 1 FROM vulns v WHERE v.cve_id = i.external_id
+      AND v.kev = 0 ${options.owner ? "AND v.watch_hit = 0 " : ""}AND COALESCE(v.epss, 0) < ${epssNotable} AND COALESCE(json_extract(v.ssvc_json, '$.exploitation'), '') <> 'active'))`);
   }
   if (filters.danger) clauses.push(`(i.kind = 'kev' OR ${namesCveIn(`(SELECT v.cve_id FROM vulns v WHERE ${liveSql} AND ${dangerSql})`)})`);
   if (filters.since) {

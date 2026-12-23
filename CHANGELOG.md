@@ -2,6 +2,29 @@
 
 Each version is a tag and an image: `ghcr.io/aes256afro/baselinewatch:<version>`.
 
+## Unreleased
+
+A visitor sees the reading and not the owner's desk, and the heavy pages cost less. No migration.
+
+- The News and `/feed.xml`, with no filter, leave out a CVE that is only newly critical. Known
+  exploited, exploited per SSVC and EPSS over 50% stay, as do watched ones for the owner. Any
+  filter, search or "Unread only" lists them all, "Notable CVEs" included; the API, the digest,
+  Today and triage are unchanged. "Mark all read" on the unfiltered page leaves the unseen ones unread.
+- The News leads with articles that brought an image and are not a publisher's own webinar, event
+  or sponsored post (those stay in the list). With none, it has no cards.
+- The ribbon names only releases of a standard in which something changed: no blocklists, no
+  republished copies, no first versions.
+- A visitor's menus leave out Fleet, Triage, Saved searches, Digest, Branding, A device, The
+  server's network and History. `/triage`, `/digest`, `/branding`, `/scan/network` and
+  `/scan/history` now ask for the owner's sign-in; `/fleet` and `/scan/devices` stay readable by
+  address. Today and the Atlas no longer show a visitor the owner's queue, alerts or digest.
+- The sitemap leaves out the Scan's blocklists and canaries.
+- The News, Today, Search and Patch Tuesday are answered from memory for a visitor's repeat within
+  five minutes, as the vulnerability table is since 0.59.0. Anything the owner saves empties it.
+- The table's "new" and "changed" counts are kept until the data moves or ten minutes pass; they
+  were recounted for every filtered page. On a copy with 47,565 CVEs: a search 24.7 to 4.4 ms, a
+  Linux page 40.0 to 16.1 ms, the unfiltered News 12.7 to 4.8 ms.
+
 ## 0.60.0 — 2026-12-21
 
 The owner's own reading is left out of the Visitors page. No migration.

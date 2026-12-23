@@ -10,12 +10,14 @@ import { str } from "./query.ts";
  * of sections. Mounted by createApp in app.ts.
  */
 export function mountSearch(r: RouteContext): void {
-  const { app, db, now, who } = r;
+  const { app, db, now, who, keep } = r;
   app.get("/search", (req, res) => {
     const q = str((req.query as Record<string, unknown>).q, 120);
     const cwe = q && /^\s*cwe-?\d{1,5}\s*$/i.test(q) ? cweOf(q) : undefined;
     if (cwe) return res.redirect(302, `/vulnerabilities?cwe=${encodeURIComponent(cwe)}`);
     if (q && cveIdPattern.test(q) && getVuln(db, q.toUpperCase())) return res.redirect(302, `/vulnerabilities/${q.toUpperCase()}`);
-    res.type("html").send(renderSearch({ db, q, ...who(req, res), now: now() }));
+    const page = renderSearch({ db, q, ...who(req, res), now: now() });
+    keep(req, res, "html", page);
+    res.type("html").send(page);
   });
 }

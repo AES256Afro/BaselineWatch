@@ -108,11 +108,12 @@ describe("a run", () => {
 });
 
 describe("on the network page", () => {
-  it("shows the owner the section and the switches, a visitor only the words, and takes the settings", async () => {
+  it("shows the owner the section and the switches, a visitor a sign-in, and takes the settings", async () => {
     const app = await startTestApp({ env: { BW_ADMIN_PASSWORD: "hunter2hunter2" }, now: () => now, http: fakeHttp({ [traceUrl]: { text: "ip=203.0.113.9\n" }, [internetDbUrl("203.0.113.9")]: { status: 404 } }) });
     try {
-      const visitor = await (await fetch(`${app.base}/scan/network`)).text();
-      expect(visitor).toContain("the owner alone sees it");
+      const refused = await fetch(`${app.base}/scan/network`);
+      expect(refused.status).toBe(403);
+      const visitor = await refused.text();
       expect(visitor).not.toContain('action="/scan/exposure/settings"');
       expect((await formPost(app.base, "/scan/exposure/settings", { on: "1" })).status).toBe(403);
       const cookie = cookieFrom(await formPost(app.base, "/login", { password: "hunter2hunter2", next: "/" }));

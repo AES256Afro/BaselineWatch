@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { vulnFilters, wireFilters } from "./routes/query.ts";
 import { countVulns } from "./vulns.ts";
-import { countStories } from "./wire.ts";
+import { countStories, frontPage } from "./wire.ts";
 
 /**
  * Saved searches (N6): the owner names a filtered list once — a table filter, a News filter, a
@@ -77,7 +77,7 @@ export function savedCounts(db: DatabaseSync, s: SavedSearch, now: Date): { tota
     return { total, fresh: countVulns(db, { ...filters, newSince }) };
   }
   if (page === "/") {
-    const filters = { ...wireFilters(query, true), before: undefined };
+    const filters = frontPage({ ...wireFilters(query, true), before: undefined });
     // Counted the way the page lists: every matching copy, folded by story among those rows.
     return countStories(db, filters, { owner: true }, since);
   }

@@ -9,7 +9,7 @@ import { imageFor } from "../images.ts";
 
 import { safeBack } from "../paths.ts";
 
-import { markAllRead, setRead, setStarred } from "../wire.ts";
+import { frontPage, markAllRead, setRead, setStarred } from "../wire.ts";
 import { str, wireFilters } from "./query.ts";
 import { type RouteContext } from "./context.ts";
 
@@ -20,15 +20,19 @@ import { type RouteContext } from "./context.ts";
 /** The News leaves AI stories out for a browser carrying this cookie. */
 const aiCookie = "bw_ai";
 
+export const hidesAi = (req: Request): boolean => parseCookies(req.headers.cookie)[aiCookie] === "hide";
+
 export function mountNews(r: RouteContext): void {
-  const { app, config, db, now, who, requireOwner, secureCookies } = r;
+  const { app, config, db, now, who, requireOwner, secureCookies, keep } = r;
   // News is home; the Register (the old home) lives at /register; /wire stays good as an alias.
   app.get("/", (req, res) => {
     const filters = wireFilters(req.query as Record<string, unknown>, res.locals.owner === true);
     // AI stories come in unless this browser said otherwise; `ai=show` or `ai=hide` on a link wins over the cookie.
     const asked = str((req.query as Record<string, unknown>).ai);
-    filters.hideAi = asked === "hide" ? true : asked === "show" ? false : parseCookies(req.headers.cookie)[aiCookie] === "hide";
-    res.type("html").send(renderNews({ db, filters, ...who(req, res), now: now() }));
+    filters.hideAi = asked === "hide" ? true : asked === "show" ? false : hidesAi(req);
+    const page = renderNews({ db, filters: frontPage(filters), ...who(req, res), now: now() });
+    keep(req, res, "html", page);
+    res.type("html").send(page);
   });
   // The reader's choice to leave AI out of the News, per browser like the look: one cookie, a year long.
   app.post("/news/ai", (req, res) => {
@@ -68,7 +72,7 @@ export function mountNews(r: RouteContext): void {
   app.post("/items/:id/unstar", requireOwner, itemAction("unstar"));
   app.post("/wire/read-all", requireOwner, (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    markAllRead(db, wireFilters(body, true), Number(body.upto), typeof body.drawn === "string" ? body.drawn : undefined);
+    markAllRead(db, frontPage(wireFilters(body, true)), Number(body.upto), typeof body.drawn === "string" ? body.drawn : undefined);
     res.redirect(303, safeBack(body.back, "/"));
   });
 }

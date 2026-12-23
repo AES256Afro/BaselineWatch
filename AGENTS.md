@@ -29,7 +29,10 @@ line that says what it is, and STIGs, the change register and the Atlas sit unde
 tools that cut across them. The owner's Desk holds their own fleet and work (**Fleet** — the page
 formerly called Platforms, now at `/fleet`, `/platforms` a 301 — Triage, Watchlist), then the
 instance (Sources, Digest), then how it is drawn (Appearance, which the masthead's look switch
-moved into, and Branding). Use those words in that sense everywhere; do not reintroduce
+moved into, and Branding). Since
+2026-12-23 a visitor's menus carry only what a stranger can read (`ownerAreas` in
+`src/pages/layout.ts`), and the unfiltered News keeps routine criticals under "Notable CVEs"
+(`frontPage` in `src/wire.ts`). Use those words in that sense everywhere; do not reintroduce
 "Platforms" for the fleet, and do not put a bare label in a menu without its line.
 
 **Where the rulebook came from** (2026-10-22) is the rung above the ladder, taught at `/learn` and

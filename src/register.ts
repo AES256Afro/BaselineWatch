@@ -23,6 +23,9 @@ export interface DocumentRow {
   previous_document_id: number | null;
 }
 
+/** The Scan's blocklists and canaries: tracked like a standard so their versions diff, but lists to refuse, not rules to follow. */
+export const isBlocklist = (sourceId: string): boolean => /^(canary|adfection)-/.test(sourceId);
+
 export interface ChangeRow {
   id: number;
   source_id: string;
