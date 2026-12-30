@@ -1,6 +1,6 @@
 # BaselineWatch runs straight from its TypeScript source on Node 24 (type stripping), so there
 # is no build stage: install production dependencies, copy the source, run as the node user.
-FROM node:24-alpine
+FROM node:26-alpine
 
 ENV NODE_ENV=production \
     BW_HOST=0.0.0.0 \
