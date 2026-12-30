@@ -76,7 +76,7 @@ jobs:
       # The image is signed keylessly: the signature names this workflow in this repository as
       # the signer, through GitHub's OIDC token and Sigstore's transparency log. docs/ADMIN.md
       # shows how to verify it before running the image.
-      - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the image
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
