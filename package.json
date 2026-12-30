@@ -32,7 +32,7 @@
     "express": "^5.1.0",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.3",
-    "pdfjs-dist": "^6.4.299",
+    "pdfjs-dist": "^6.5.438",
     "yaml": "^2.8.0",
     "zod": "^4.6.7"
   },
